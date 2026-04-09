@@ -1,7 +1,49 @@
 from __future__ import annotations
 
+from typing import Any
+
 from .llm_client import DemoLLMClient
 from .models import ResolutionOutcome, SupportTicket, TriageDecision
+
+
+CONVERSATION_SUMMARY_LIMITS = {
+    "enterprise": 1600,
+    "midmarket": 1000,
+    "default": 600,
+}
+
+
+def detect_context_overflow(
+    context: dict[str, str], *, summary_limits: dict[str, int] | None = None
+) -> tuple[dict[str, str], dict[str, Any]]:
+    """Return a bounded context snapshot plus overflow metadata.
+
+    The helper intentionally lives outside ConversationAgent so that overflow handling
+    can evolve without changing LLM prompts.
+    """
+
+    normalized_limits = {key.lower(): value for key, value in CONVERSATION_SUMMARY_LIMITS.items()}
+    if summary_limits:
+        normalized_limits.update({key.lower(): value for key, value in summary_limits.items()})
+
+    tier = (context.get("account_tier") or "default").lower()
+    limit = normalized_limits.get(tier, normalized_limits["default"])
+
+    trimmed_context = dict(context)
+    summary = trimmed_context.get("conversation_summary") or ""
+    overflow = len(summary) > limit
+
+    metadata: dict[str, Any] = {
+        "overflow": overflow,
+        "threshold": limit,
+    }
+
+    if overflow:
+        trimmed_context["conversation_summary"] = summary[:limit]
+        metadata["trimmed_fields"] = ["conversation_summary"]
+        metadata["original_lengths"] = {"conversation_summary": len(summary)}
+
+    return trimmed_context, metadata
 
 
 class TriageAgent:
@@ -48,7 +90,7 @@ class ResolutionAgent:
     def __init__(self, llm: DemoLLMClient | None = None) -> None:
         self.llm = llm or DemoLLMClient()
 
-    def resolve(self, payload: dict[str, str]) -> ResolutionOutcome:
+    def resolve(self, payload: dict[str, Any]) -> ResolutionOutcome:
         prompt = (
             "Resolve the support escalation.\n"
             f"customer_id={payload.get('customer_id', 'missing-customer')}\n"

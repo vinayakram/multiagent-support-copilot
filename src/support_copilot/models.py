@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass
@@ -23,4 +24,4 @@ class TriageDecision:
 class ResolutionOutcome:
     status: str
     final_summary: str
-    payload: dict[str, str]
+    payload: dict[str, Any]

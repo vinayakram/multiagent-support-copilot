@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .agents import ConversationAgent, ResolutionAgent, TriageAgent
+from .agents import ConversationAgent, ResolutionAgent, TriageAgent, detect_context_overflow
 from .handoff import build_resolution_payload
 from .models import ResolutionOutcome, SupportTicket
 
@@ -19,5 +19,6 @@ class SupportWorkflowRuntime:
     def process_ticket(self, ticket: SupportTicket) -> ResolutionOutcome:
         triage = self.triage.classify(ticket)
         context = self.conversation.build_context(ticket, triage)
-        payload = build_resolution_payload(context)
+        bounded_context, overflow_metadata = detect_context_overflow(context)
+        payload = build_resolution_payload(bounded_context, overflow_metadata)
         return self.resolution.resolve(payload)
